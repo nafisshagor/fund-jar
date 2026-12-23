@@ -4,7 +4,7 @@ service cloud.firestore {
     // Change this to your admin email (same as ADMIN_EMAILS in index.html)
     function isAdmin() {
       return request.auth != null
-        && request.auth.token.email in ['admin@example.com'];
+        && request.auth.token.email in ['nafisshagorgh@gmail.com'];
     }
 
     // Everyone can read records and settings; only the admin can change them
