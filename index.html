@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fund Jar</title>
+<meta name="description" content="A cheerful fund-tracking website shaped like a big glass money jar that fills up as money is collected. Visitors see the total raised, progress toward a goal, and a searchable record of every contribution with the giver's name, amount, reason, date and time. Admins sign in to a panel to add, edit and delete records and set the goal and currency. Similar to a donation tracker, collection ledger or fundraising thermometer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--sun:light-dark(#ffcf3f,#3a2e08);--bg:light-dark(#fffaf0,#16130c);--card:light-dark(#ffffff,#211d14);--ink:light-dark(#1d1a14,#fbf3df);--soft:light-dark(#6b6151,#b9ad93);--line:light-dark(#efe4cc,#3a3324);--pink:light-dark(#e8336a,#ff6b93);--teal:light-dark(#11806f,#3fd1bb);--coin:#f6b400}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+nav{background:var(--sun);border-bottom:3px solid var(--ink)}
+nav .wrap{display:flex;align-items:center;gap:12px;min-height:64px;flex-wrap:wrap}
+.logo{font-family:"Baloo 2";font-weight:800;font-size:26px;display:flex;align-items:center;gap:8px;margin-right:auto;text-decoration:none;color:var(--ink)}
+.tab{min-height:44px;padding:0 18px;border-radius:999px;border:2.5px solid var(--ink);background:transparent;font-weight:800;text-decoration:none;color:var(--ink);display:inline-flex;align-items:center}
+.tab[aria-current=page]{background:var(--ink);color:var(--sun)}
+</style>
+<nav><div class="wrap">
+  <a class="logo" href="#"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="7" y="2" width="16" height="5" rx="2" fill="currentColor"/><path d="M6 8h18c2 0 3 2 3 4v12c0 3-2 5-5 5H8c-3 0-5-2-5-5V12c0-2 1-4 3-4z" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="15" cy="20" r="5" fill="#f6b400" stroke="currentColor" stroke-width="2"/></svg><span id="siteName">Fund Jar</span></a>
+  <a class="tab" href="#" id="tabHome" aria-current="page">Records</a>
+  <a class="tab" href="#admin" id="tabAdmin">Admin panel</a>
+</div></nav>
+
+<style>
+.hero{background:var(--sun);border-bottom:3px solid var(--ink)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:center;padding-block:36px 44px}
+.hero h1{font-size:clamp(34px,5.4vw,52px);font-weight:800}
+.big{font-family:"Baloo 2";font-weight:800;font-size:clamp(54px,10vw,104px);line-height:1;margin:14px 0 6px;letter-spacing:-1px}
+.lead{font-size:17px;color:var(--ink);max-width:60ch;margin:10px 0 0}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+.pill{background:var(--card);border:2.5px solid var(--ink);border-radius:16px;padding:10px 16px}
+.pill b{display:block;font-family:"Baloo 2";font-size:26px;line-height:1.1}
+.pill span{font-size:14px;color:var(--soft)}
+.bar{height:22px;border:2.5px solid var(--ink);border-radius:999px;background:var(--card);overflow:hidden;margin-top:18px;max-width:520px}
+.bar i{display:block;height:100%;width:0;background:repeating-linear-gradient(45deg,var(--pink) 0 14px,light-dark(#ff6f95,#ff89a9) 14px 28px);transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.goalTxt{font-size:15px;margin-top:6px;font-weight:700}
+.jarBox{display:flex;justify-content:center}
+#jar{width:min(100%,360px);height:auto;overflow:visible}
+.drop{animation:drop .9s cubic-bezier(.5,0,.8,.4) forwards}
+@keyframes drop{from{transform:translateY(-140px);opacity:1}to{transform:translateY(40px);opacity:0}}
+@keyframes wob{0%,100%{transform:rotate(0)}30%{transform:rotate(-3deg)}60%{transform:rotate(2deg)}}
+.wob{animation:wob .6s ease 1;transform-origin:50% 100%;transform-box:fill-box}
+@media(max-width:760px){.hero .wrap{grid-template-columns:1fr}.jarBox{order:-1}#jar{width:min(70%,260px)}}
+</style>
+<header class="hero"><div class="wrap">
+  <div>
+    <h1 id="heroTitle">Every coin counts, and every one is on the record</h1>
+    <div class="big" id="total" aria-live="polite">—</div>
+    <p class="lead" id="heroText">Total collected so far. Scroll down to see who gave, how much, why, and when.</p>
+    <div class="bar" role="progressbar" aria-label="Progress toward goal" aria-valuemin="0" aria-valuemax="100" id="barWrap"><i id="bar"></i></div>
+    <div class="goalTxt" id="goalTxt"></div>
+    <div class="stats">
+      <div class="pill"><b id="sCount">0</b><span>contributions</span></div>
+      <div class="pill"><b id="sPeople">0</b><span>people</span></div>
+      <div class="pill"><b id="sLast">—</b><span>latest entry</span></div>
+    </div>
+  </div>
+  <div class="jarBox">
+    <svg id="jar" viewBox="0 0 300 360" role="img" aria-label="Money jar filling up">
+      <defs><clipPath id="jc"><path d="M70 92h160c18 0 30 14 30 32v180c0 26-20 44-46 44H86c-26 0-46-18-46-44V124c0-18 12-32 30-32z"/></clipPath></defs>
+      <g id="jarBody">
+        <path d="M70 92h160c18 0 30 14 30 32v180c0 26-20 44-46 44H86c-26 0-46-18-46-44V124c0-18 12-32 30-32z" style="fill:light-dark(#fffdf5,#2a2416)" fill-opacity=".85"/>
+        <g clip-path="url(#jc)">
+          <rect id="fill" x="30" y="348" width="240" height="0" fill="#f6b400"/>
+          <g id="coins"></g>
+          <path id="wave" d="" fill="#ffd34d"/>
+        </g>
+        <path d="M70 92h160c18 0 30 14 30 32v180c0 26-20 44-46 44H86c-26 0-46-18-46-44V124c0-18 12-32 30-32z" fill="none" stroke="currentColor" stroke-width="6"/>
+        <path d="M62 140v150" stroke="#fff" stroke-opacity=".7" stroke-width="10" stroke-linecap="round"/>
+        <rect x="60" y="48" width="180" height="40" rx="12" fill="#e8336a" stroke="currentColor" stroke-width="6"/>
+        <rect x="118" y="62" width="64" height="9" rx="4.5" fill="currentColor"/>
+        <g transform="translate(150 230)"><rect x="-58" y="-24" width="116" height="48" rx="12" style="fill:var(--card)" stroke="currentColor" stroke-width="4"/><text id="pct" text-anchor="middle" y="10" font-family="Baloo 2" font-weight="800" font-size="28" fill="currentColor">0%</text></g>
+      </g>
+      <g id="dropper"></g>
+    </svg>
+  </div>
+</div></header>
+
+<style>
+main{padding-block:40px 60px}
+.head{display:flex;gap:14px;align-items:end;justify-content:space-between;flex-wrap:wrap;margin-bottom:18px}
+.head h2{font-size:clamp(30px,4vw,42px);font-weight:800}
+.head p{margin:4px 0 0;color:var(--soft)}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.field{min-height:44px;border:2.5px solid var(--ink);border-radius:12px;background:var(--card);padding:8px 12px}
+.list{display:grid;gap:12px}
+.rec{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--card);border:2.5px solid var(--ink);border-radius:18px;padding:14px 18px;box-shadow:4px 4px 0 var(--ink)}
+.av{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-family:"Baloo 2";font-weight:800;font-size:24px;border:2.5px solid var(--ink);color:#1d1a14}
+.rec h3{font-size:22px;font-weight:800}
+.why{margin:2px 0 4px;overflow-wrap:anywhere}
+.when{font-size:14px;color:var(--soft)}
+.amt{font-family:"Baloo 2";font-weight:800;font-size:clamp(22px,3vw,30px);color:var(--teal);white-space:nowrap;text-align:right}
+.empty{border:2.5px dashed var(--line);border-radius:18px;padding:40px 20px;text-align:center;color:var(--soft)}
+.note{background:light-dark(#fff0f4,#3a1520);border:2.5px solid var(--pink);border-radius:14px;padding:12px 16px;margin-bottom:18px}
+@media(max-width:560px){.rec{grid-template-columns:44px minmax(0,1fr);padding:12px 14px}.av{width:44px;height:44px;font-size:19px}.amt{grid-column:2;text-align:left}}
+</style>
+<main class="wrap" id="publicView">
+  <div class="note hide" id="dbNote"></div>
+  <div class="head">
+    <div><h2>The record book</h2><p>Every contribution, newest first.</p></div>
+    <div class="tools">
+      <input class="field" id="q" type="search" placeholder="Search name or reason" aria-label="Search records">
+      <select class="field" id="sort" aria-label="Sort records"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="big">Biggest first</option></select>
+    </div>
+  </div>
+  <div class="list" id="list"><div class="empty">Loading records…</div></div>
+</main>
+
+<style>
+#adminView{padding-block:40px 60px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:24px;align-items:start}
+.panel{background:var(--card);border:2.5px solid var(--ink);border-radius:20px;padding:22px;box-shadow:5px 5px 0 var(--ink)}
+.panel h2{font-size:30px;font-weight:800;margin-bottom:6px}
+.panel+.panel{margin-top:24px}
+label{display:block;font-weight:800;margin:14px 0 6px}
+label small{font-weight:600;color:var(--soft)}
+.in{width:100%}
+textarea.in{min-height:84px;resize:vertical}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.btn{min-height:46px;padding:0 20px;border-radius:999px;border:2.5px solid var(--ink);background:var(--pink);color:#fff;font-weight:800;box-shadow:3px 3px 0 var(--ink)}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.btn.ghost{background:var(--card);color:var(--ink)}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.msg{min-height:24px;margin-top:10px;font-weight:700;color:var(--teal)}
+.mini{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:12px 0;border-bottom:2px solid var(--line)}
+.mini:last-child{border:0}
+.mini b{font-size:17px}
+.mini .ab{display:flex;gap:6px}
+.sm{min-height:40px;padding:0 14px;border-radius:999px;border:2px solid var(--ink);background:var(--card);font-weight:800}
+.sm.del{color:var(--pink)}
+.mini .s{grid-column:1/-1;font-size:14px;color:var(--soft);overflow-wrap:anywhere}
+.confirm{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-weight:700}
+@media(max-width:860px){.grid2{grid-template-columns:1fr}}
+@media(max-width:480px){.row{grid-template-columns:1fr}}
+</style>
+<section class="wrap hide" id="adminView">
+  <div class="note hide" id="adminNote"></div>
+  <form class="panel hide" id="loginBox" style="max-width:460px;margin:0 auto">
+    <h2>Admin sign in</h2>
+    <p style="margin:0;color:var(--soft)">Only the jar's admin can add or change records.</p>
+    <label for="lEmail">Email</label>
+    <input class="field in" id="lEmail" type="email" autocomplete="username" required>
+    <label for="lPass">Password</label>
+    <input class="field in" id="lPass" type="password" autocomplete="current-password" required>
+    <div class="acts"><button class="btn" type="submit" id="lBtn">Sign in</button></div>
+    <div class="msg" id="lMsg" role="status" style="color:var(--pink)"></div>
+  </form>
+  <div class="acts hide" id="whoBar" style="margin:0 0 18px;align-items:center"><span id="who" style="font-weight:700"></span><button class="sm" type="button" id="outBtn">Sign out</button></div>
+  <div class="grid2" id="adminPanels">
+    <div>
+      <form class="panel" id="form">
+        <h2 id="formTitle">Add a contribution</h2>
+        <label for="fName">Contributor's name</label>
+        <input class="field in" id="fName" required maxlength="80" placeholder="e.g. Rahim Uddin">
+        <div class="row">
+          <div><label for="fAmt">Amount</label><input class="field in" id="fAmt" type="number" min="0.01" step="0.01" required placeholder="500"></div>
+          <div><label for="fAt">Date and time</label><input class="field in" id="fAt" type="datetime-local" required></div>
+        </div>
+        <label for="fWhy">Reason for the fund <small>(shown publicly)</small></label>
+        <textarea class="field in" id="fWhy" required maxlength="300" placeholder="e.g. School books for the winter term"></textarea>
+        <div class="acts">
+          <button class="btn" type="submit" id="saveBtn">Add to the jar</button>
+          <button class="btn ghost hide" type="button" id="cancelBtn">Cancel edit</button>
+        </div>
+        <div class="msg" id="msg" role="status"></div>
+      </form>
+      <form class="panel" id="setForm">
+        <h2>Jar settings</h2>
+        <label for="sName">Site name</label>
+        <input class="field in" id="sName" maxlength="40" placeholder="Fund Jar">
+        <label for="sHead">Headline</label>
+        <input class="field in" id="sHead" maxlength="90" placeholder="Every coin counts, and every one is on the record">
+        <div class="row">
+          <div><label for="sGoal">Goal <small>(0 = none)</small></label><input class="field in" id="sGoal" type="number" min="0" step="1" placeholder="50000"></div>
+          <div><label for="sCur">Currency symbol</label><input class="field in" id="sCur" maxlength="5" placeholder="৳"></div>
+        </div>
+        <div class="acts"><button class="btn" type="submit">Save settings</button></div>
+        <div class="msg" id="setMsg" role="status"></div>
+      </form>
+    </div>
+    <div class="panel">
+      <h2>All records</h2>
+      <p style="margin:0;color:var(--soft)">Edit or remove any entry. Changes show on the public page right away.</p>
+      <div id="adminList"></div>
+    </div>
+  </div>
+</section>
+
+<style>
+footer{background:var(--ink);color:var(--bg);padding:24px 0;font-size:14px}
+</style>
+<footer><div class="wrap">Every record here is entered by the jar's admin. Amounts, names, reasons and times are shown exactly as recorded.</div></footer>
+
+
+<!-- ====== FIREBASE SETUP: paste your values here (see README.md) ====== -->
+<script>
+window.FIREBASE_CONFIG = {
+  apiKey: "PASTE_API_KEY",
+  authDomain: "PASTE_PROJECT_ID.firebaseapp.com",
+  projectId: "PASTE_PROJECT_ID",
+  storageBucket: "PASTE_PROJECT_ID.appspot.com",
+  messagingSenderId: "PASTE_SENDER_ID",
+  appId: "PASTE_APP_ID"
+};
+// Emails allowed to use the Admin panel (must match firestore.rules)
+window.ADMIN_EMAILS = ["admin@example.com"];
+</script>
+<!-- ===================================================================== -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COLORS = ['#ffcf3f','#ff8fab','#7fdcc9','#a9c7ff','#ffb36b','#c9a7ff','#b6e36b'];
+const colorFor = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return COLORS[h % COLORS.length]; };
+
+let db = null, auth = null, authReady = false, isAdmin = false, rows = [], settings = {}, editing = null, lastTotal = null;
+
+const cur = () => (settings.cur || '৳');
+const money = n => cur() + ' ' + Number(n || 0).toLocaleString(undefined, {maximumFractionDigits: 2});
+const fmtWhen = ms => new Date(ms).toLocaleString(undefined, {weekday:'short', day:'numeric', month:'short', year:'numeric', hour:'numeric', minute:'2-digit'});
+const fmtShort = ms => new Date(ms).toLocaleDateString(undefined, {day:'numeric', month:'short'});
+const toLocalInput = ms => { const d = new Date(ms), p = x => String(x).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
+
+/* ---------- jar drawing ---------- */
+function drawJar(ratio) {
+  const top = 348 - 250 * Math.min(1, Math.max(0, ratio));
+  $('fill').setAttribute('y', top + 6);
+  $('fill').setAttribute('height', 348 - top);
+  let d = `M30 ${top + 8}`;
+  for (let x = 30; x <= 270; x += 30) d += ` Q${x + 15} ${top + (x / 30 % 2 ? -2 : 16)} ${x + 30} ${top + 8}`;
+  d += ` V${top + 20} H30Z`;
+  $('wave').setAttribute('d', ratio > 0.005 ? d : '');
+  let coins = '';
+  const n = Math.round(Math.min(1, ratio) * 26);
+  for (let i = 0; i < n; i++) {
+    const x = 60 + (i * 47) % 180, y = 336 - Math.floor(i / 4) * 28 - (i % 2) * 6;
+    if (y > top + 10) coins += `<ellipse cx="${x}" cy="${y}" rx="17" ry="7" fill="#ffd34d" stroke="#c98a00" stroke-width="2"/>`;
+  }
+  $('coins').innerHTML = coins;
+  $('pct').textContent = settings.goal > 0 ? Math.round(ratio * 100) + '%' : '♥';
+}
+function coinDrop() {
+  const g = $('dropper');
+  g.innerHTML = '<g class="drop"><ellipse cx="150" cy="66" rx="16" ry="16" fill="#f6b400" stroke="currentColor" stroke-width="4"/><text x="150" y="73" text-anchor="middle" font-family="Baloo 2" font-weight="800" font-size="18" fill="currentColor">' + esc(cur().slice(0,2)) + '</text></g>';
+  $('jarBody').classList.remove('wob'); void $('jarBody').getBBox();
+  setTimeout(() => $('jarBody').classList.add('wob'), 700);
+  setTimeout(() => g.innerHTML = '', 1000);
+}
+
+/* ---------- public render ---------- */
+function renderPublic() {
+  const total = rows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+  const goal = Number(settings.goal) || 0;
+  const ratio = goal > 0 ? total / goal : (rows.length ? 0.55 : 0);
+  $('total').textContent = money(total);
+  $('sCount').textContent = rows.length;
+  $('sPeople').textContent = new Set(rows.map(r => (r.name || '').trim().toLowerCase())).size;
+  $('sLast').textContent = rows.length ? fmtShort(Math.max(...rows.map(r => r.at))) : '—';
+  $('bar').style.width = Math.min(100, ratio * 100) + '%';
+  $('barWrap').classList.toggle('hide', !(goal > 0));
+  $('barWrap').setAttribute('aria-valuenow', Math.round(Math.min(100, ratio * 100)));
+  $('goalTxt').textContent = goal > 0 ? (total >= goal ? `Goal of ${money(goal)} reached!` : `${money(goal - total)} to go to reach ${money(goal)}`) : '';
+  drawJar(ratio);
+  if (lastTotal !== null && total > lastTotal) coinDrop();
+  lastTotal = total;
+  $('siteName').textContent = settings.name || 'Fund Jar';
+  $('heroTitle').textContent = settings.head || 'Every coin counts, and every one is on the record';
+  document.title = settings.name || 'Fund Jar';
+
+  const q = $('q').value.trim().toLowerCase();
+  let list = rows.filter(r => !q || (r.name + ' ' + r.reason).toLowerCase().includes(q));
+  const s = $('sort').value;
+  list.sort(s === 'old' ? (a, b) => a.at - b.at : s === 'big' ? (a, b) => b.amount - a.amount : (a, b) => b.at - a.at);
+  $('list').innerHTML = list.length ? list.map(r => `
+    <article class="rec">
+      <div class="av" style="background:${colorFor(r.name)}">${esc((r.name || '?').trim().charAt(0).toUpperCase())}</div>
+      <div><h3>${esc(r.name)}</h3><p class="why">${esc(r.reason)}</p><div class="when">${esc(fmtWhen(r.at))}</div></div>
+      <div class="amt">+${esc(money(r.amount))}</div>
+    </article>`).join('')
+    : `<div class="empty">${rows.length ? 'No records match that search.' : 'The jar is empty for now. The first contribution will show up here.'}</div>`;
+}
+
+/* ---------- admin render ---------- */
+function renderAdmin() {
+  const list = [...rows].sort((a, b) => b.at - a.at);
+  $('adminList').innerHTML = list.length ? list.map(r => `
+    <div class="mini" data-id="${esc(r.id)}">
+      <b>${esc(r.name)} · ${esc(money(r.amount))}</b>
+      <div class="ab"><button class="sm" data-act="edit" type="button">Edit</button><button class="sm del" data-act="del" type="button">Delete</button></div>
+      <div class="s">${esc(r.reason)} — ${esc(fmtWhen(r.at))}</div>
+    </div>`).join('') : '<p class="empty" style="margin-top:14px">No records yet. Add the first one with the form.</p>';
+}
+
+function render() { renderPublic(); if (isAdmin) renderAdmin(); }
+
+/* ---------- routing ---------- */
+function route() {
+  const admin = location.hash === '#admin';
+  $('adminView').classList.toggle('hide', !admin);
+  $('publicView').classList.toggle('hide', admin);
+  $('loginBox').classList.toggle('hide', isAdmin || !authReady);
+  $('adminPanels').classList.toggle('hide', !isAdmin);
+  $('whoBar').classList.toggle('hide', !isAdmin);
+  $('tabAdmin').removeAttribute('aria-current'); $('tabHome').removeAttribute('aria-current');
+  (admin ? $('tabAdmin') : $('tabHome')).setAttribute('aria-current', 'page');
+}
+addEventListener('hashchange', route);
+
+/* ---------- form ---------- */
+function resetForm() {
+  editing = null;
+  $('form').reset();
+  $('fAt').value = toLocalInput(Date.now());
+  $('formTitle').textContent = 'Add a contribution';
+  $('saveBtn').textContent = 'Add to the jar';
+  $('cancelBtn').classList.add('hide');
+}
+$('fAt').value = toLocalInput(Date.now());
+$('cancelBtn').addEventListener('click', () => { resetForm(); $('msg').textContent = ''; });
+
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!db) return;
+  const name = $('fName').value.trim(), reason = $('fWhy').value.trim();
+  const amount = Math.round(parseFloat($('fAmt').value) * 100) / 100;
+  const at = new Date($('fAt').value).getTime();
+  if (!name || !reason || !(amount > 0) || !at) { $('msg').textContent = 'Please fill in every field with a positive amount.'; return; }
+  const id = editing || ('f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
+  $('saveBtn').disabled = true;
+  try {
+    await db.doc('funds/' + id).set({name, amount, reason, at, updated: Date.now()});
+    $('msg').textContent = editing ? 'Record updated.' : `Added ${money(amount)} from ${name}.`;
+    resetForm();
+  } catch (err) {
+    $('msg').textContent = 'Could not save: ' + (err?.message || 'unknown error');
+  } finally { $('saveBtn').disabled = false; }
+});
+
+$('adminList').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const box = b.closest('.mini'), id = box.dataset.id, r = rows.find(x => x.id === id);
+  if (!r) return;
+  if (b.dataset.act === 'edit') {
+    editing = id;
+    $('fName').value = r.name; $('fAmt').value = r.amount; $('fWhy').value = r.reason; $('fAt').value = toLocalInput(r.at);
+    $('formTitle').textContent = 'Edit contribution'; $('saveBtn').textContent = 'Save changes';
+    $('cancelBtn').classList.remove('hide'); $('msg').textContent = '';
+    $('form').scrollIntoView({behavior: 'smooth', block: 'start'}); $('fName').focus({preventScroll: true});
+  } else if (b.dataset.act === 'del') {
+    if (box.querySelector('.confirm')) return;
+    const c = document.createElement('div'); c.className = 'confirm';
+    c.innerHTML = 'Delete this record for good? <button class="sm del" data-act="yes" type="button">Yes, delete</button><button class="sm" data-act="no" type="button">Keep</button>';
+    box.appendChild(c);
+  } else if (b.dataset.act === 'yes') {
+    try { await db.doc('funds/' + id).delete(); if (editing === id) resetForm(); }
+    catch (err) { b.parentElement.textContent = 'Could not delete: ' + (err?.message || 'error'); }
+  } else if (b.dataset.act === 'no') b.parentElement.remove();
+});
+
+$('setForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!db) return;
+  const s = {name: $('sName').value.trim(), head: $('sHead').value.trim(), goal: Math.max(0, Number($('sGoal').value) || 0), cur: $('sCur').value.trim()};
+  try { await db.doc('settings/main').set(s); $('setMsg').textContent = 'Settings saved.'; }
+  catch (err) { $('setMsg').textContent = 'Could not save: ' + (err?.message || 'unknown error'); }
+});
+
+$('q').addEventListener('input', renderPublic);
+$('sort').addEventListener('change', renderPublic);
+renderPublic();
+
+/* ---------- data (Firebase) ---------- */
+const cfg = window.FIREBASE_CONFIG || {};
+const configured = cfg.apiKey && !/^PASTE/.test(cfg.apiKey);
+route();
+if (!configured || !window.firebase) {
+  $('dbNote').textContent = 'Setup needed: paste your Firebase config into the FIREBASE_CONFIG block in index.html (see README).';
+  $('dbNote').classList.remove('hide');
+  $('adminNote').textContent = $('dbNote').textContent; $('adminNote').classList.remove('hide');
+  $('list').innerHTML = '';
+} else {
+  firebase.initializeApp(cfg);
+  db = firebase.firestore();
+  auth = firebase.auth();
+  const admins = (window.ADMIN_EMAILS || []).map(e => e.toLowerCase());
+  auth.onAuthStateChanged(u => {
+    authReady = true;
+    isAdmin = !!u && admins.includes((u.email || '').toLowerCase());
+    $('who').textContent = u ? 'Signed in as ' + u.email : '';
+    if (u && !isAdmin) $('lMsg').textContent = 'That account is not an admin of this jar.';
+    route(); render();
+  });
+  $('loginBox').addEventListener('submit', async e => {
+    e.preventDefault();
+    $('lBtn').disabled = true; $('lMsg').textContent = '';
+    try { await auth.signInWithEmailAndPassword($('lEmail').value.trim(), $('lPass').value); $('lPass').value = ''; }
+    catch (err) { $('lMsg').textContent = 'Sign-in failed. Check the email and password.'; }
+    finally { $('lBtn').disabled = false; }
+  });
+  $('outBtn').addEventListener('click', () => auth.signOut());
+  const timer = setTimeout(() => {
+    if (!rows.length) $('list').innerHTML = '<div class="empty">Still waiting for the records… check your connection.</div>';
+  }, 10000);
+  db.collection('funds').onSnapshot(snap => {
+    clearTimeout(timer);
+    rows = snap.docs.map(s => ({id: s.id, ...s.data()})).filter(r => r.name && Number(r.amount) > 0 && r.at);
+    render();
+  }, () => { clearTimeout(timer); $('list').innerHTML = '<div class="empty">Could not load records. Check the Firestore rules.</div>'; });
+  db.doc('settings/main').onSnapshot(snap => {
+    settings = snap.exists ? {...snap.data()} : {};
+    if (isAdmin && !$('setForm').contains(document.activeElement)) {
+      $('sName').value = settings.name || ''; $('sHead').value = settings.head || '';
+      $('sGoal').value = settings.goal || ''; $('sCur').value = settings.cur || '';
+    }
+    render();
+  }, () => {});
+}
+}
+</script>
+</body>
+</html>

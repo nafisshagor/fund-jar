@@ -1,0 +1,20 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Change this to your admin email (same as ADMIN_EMAILS in index.html)
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email in ['admin@example.com'];
+    }
+
+    // Everyone can read records and settings; only the admin can change them
+    match /funds/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /settings/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}
