@@ -65,7 +65,7 @@ nav.tabs a:hover{color:var(--ink)}
 </style>
 <section class="hero"><div class="wrap">
   <div>
-    <p class="label">Total collected</p>
+    <p class="label">Current balance</p>
     <h1 id="heroTitle">A transparent record of every contribution</h1>
     <div class="total num" id="total" aria-live="polite">—</div>
     <div class="progress" id="barWrap" role="progressbar" aria-label="Progress toward goal" aria-valuemin="0" aria-valuemax="100">
@@ -76,7 +76,7 @@ nav.tabs a:hover{color:var(--ink)}
   <div class="stats num">
     <div class="stat"><b id="sCount">0</b><span>Contributions</span></div>
     <div class="stat"><b id="sPeople">0</b><span>Contributors</span></div>
-    <div class="stat"><b id="sAvg">—</b><span>Average contribution</span></div>
+    <div class="stat"><b id="sAvg">—</b><span>Total deducted</span></div>
     <div class="stat"><b id="sLast">—</b><span>Latest entry</span></div>
   </div>
 </div></section>
@@ -98,6 +98,11 @@ tbody td{padding:14px;border-bottom:1px solid var(--line);vertical-align:top}
 tbody tr:hover td{background:var(--plane)}
 td.amt,th.amt{text-align:right;white-space:nowrap}
 td.amt{font-weight:600}
+td.amt.out,.out{color:var(--err)}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 6px;margin-left:6px;border:1px solid currentColor;color:var(--err);vertical-align:2px}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--ink);margin-top:6px}
+.seg button{min-height:44px;border:0;background:transparent;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 td.who{font-weight:600}
 td.why{color:var(--ink);overflow-wrap:anywhere;max-width:46ch}
 td.when{color:var(--soft);white-space:nowrap}
@@ -116,7 +121,7 @@ td.when{color:var(--soft);white-space:nowrap}
 <main class="wrap" id="publicView">
   <div class="note hide" id="dbNote"></div>
   <div class="head">
-    <div><h2>Contribution records</h2><p>Every entry with who gave, how much, why and when.</p></div>
+    <div><h2>Records</h2><p>Every contribution and deduction, with who, how much, why and when.</p></div>
     <div class="tools">
       <input class="field" id="q" type="search" placeholder="Search name or reason" aria-label="Search records">
       <select class="field" id="sort" aria-label="Sort records"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="big">Largest first</option></select>
@@ -180,13 +185,14 @@ textarea.in{min-height:88px;resize:vertical}
       <form class="panel" id="form">
         <h2 id="formTitle">Add a contribution</h2>
         <p class="sub">Shown publicly on the records page.</p>
-        <label for="fName">Contributor name</label>
+        <div class="seg" style="margin-top:14px" role="group" aria-label="Entry type"><button type="button" id="tIn" aria-pressed="true">Contribution</button><button type="button" id="tOut" aria-pressed="false">Deduction</button></div>
+        <label for="fName" id="fNameL">Contributor name</label>
         <input class="field in" id="fName" required maxlength="80" placeholder="e.g. Rahim Uddin">
         <div class="row">
           <div><label for="fAmt">Amount</label><input class="field in num" id="fAmt" type="number" min="0.01" step="0.01" required placeholder="500"></div>
           <div><label for="fAt">Date and time</label><input class="field in" id="fAt" type="datetime-local" required></div>
         </div>
-        <label for="fWhy">Reason</label>
+        <label for="fWhy" id="fWhyL">Reason</label>
         <textarea class="field in" id="fWhy" required maxlength="300" placeholder="e.g. School books for the winter term"></textarea>
         <div class="acts">
           <button class="btn" type="submit" id="saveBtn">Add contribution</button>
@@ -245,7 +251,7 @@ window.ADMIN_EMAILS = ["nafisshagorgh@gmail.com"];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-let loaded = false, db = null, auth = null, authReady = false, isAdmin = false, rows = [], settings = {}, editing = null, lastTotal = null;
+let kind = 'in', loaded = false, db = null, auth = null, authReady = false, isAdmin = false, rows = [], settings = {}, editing = null, lastTotal = null;
 
 const cur = () => (settings.cur || '৳');
 const money = n => cur() + ' ' + Number(n || 0).toLocaleString(undefined, {maximumFractionDigits: 2});
@@ -255,24 +261,39 @@ const fmtWhen = ms => fmtDate(ms) + ', ' + fmtTime(ms);
 const toLocalInput = ms => { const d = new Date(ms), p = x => String(x).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 const setMsg = (el, text, bad) => { el.textContent = text; el.classList.toggle('bad', !!bad); };
 
+const isOut = r => r.type === 'out';
+const signed = r => isOut(r) ? -Math.abs(Number(r.amount) || 0) : (Number(r.amount) || 0);
+function setKind(k) {
+  kind = k;
+  $('tIn').setAttribute('aria-pressed', k === 'in'); $('tOut').setAttribute('aria-pressed', k === 'out');
+  $('fNameL').textContent = k === 'out' ? 'Paid to / spent on' : 'Contributor name';
+  $('fName').placeholder = k === 'out' ? 'e.g. City Book House' : 'e.g. Rahim Uddin';
+  $('fWhyL').textContent = k === 'out' ? 'Reason for deduction' : 'Reason';
+  $('fWhy').placeholder = k === 'out' ? 'e.g. Bought 40 textbooks for the winter term' : 'e.g. School books for the winter term';
+  if (!editing) { $('formTitle').textContent = k === 'out' ? 'Deduct an amount' : 'Add a contribution'; $('saveBtn').textContent = k === 'out' ? 'Deduct amount' : 'Add contribution'; }
+}
+$('tIn').addEventListener('click', () => setKind('in'));
+$('tOut').addEventListener('click', () => setKind('out'));
 function sorted() {
   const q = $('q').value.trim().toLowerCase();
   const list = rows.filter(r => !q || (r.name + ' ' + r.reason).toLowerCase().includes(q));
   const s = $('sort').value;
-  return list.sort(s === 'old' ? (a, b) => a.at - b.at : s === 'big' ? (a, b) => b.amount - a.amount : (a, b) => b.at - a.at);
+  return list.sort(s === 'old' ? (a, b) => a.at - b.at : s === 'big' ? (a, b) => Math.abs(b.amount) - Math.abs(a.amount) : (a, b) => b.at - a.at);
 }
 
 /* ---------- public render ---------- */
 function renderPublic() {
-  const total = rows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+  const total = rows.reduce((s, r) => s + signed(r), 0);
+  const ins = rows.filter(r => !isOut(r)), outs = rows.filter(isOut);
+  const deducted = outs.reduce((s, r) => s + Math.abs(Number(r.amount) || 0), 0);
   const goal = Number(settings.goal) || 0;
-  const ratio = goal > 0 ? total / goal : 0;
+  const ratio = goal > 0 ? Math.max(0, total) / goal : 0;
   $('total').textContent = money(total);
   if (loaded && lastTotal !== null && total > lastTotal) { $('total').classList.add('flash'); setTimeout(() => $('total').classList.remove('flash'), 1200); }
   if (loaded) lastTotal = total;
-  $('sCount').textContent = rows.length.toLocaleString();
-  $('sPeople').textContent = new Set(rows.map(r => (r.name || '').trim().toLowerCase())).size.toLocaleString();
-  $('sAvg').textContent = rows.length ? money(Math.round(total / rows.length)) : '—';
+  $('sCount').textContent = ins.length.toLocaleString();
+  $('sPeople').textContent = new Set(ins.map(r => (r.name || '').trim().toLowerCase())).size.toLocaleString();
+  $('sAvg').textContent = deducted ? money(deducted) : '—';
   $('sLast').textContent = rows.length ? fmtDate(Math.max(...rows.map(r => r.at))) : '—';
   $('barWrap').classList.toggle('hide', !(goal > 0));
   $('bar').style.width = Math.min(100, ratio * 100) + '%';
@@ -284,8 +305,8 @@ function renderPublic() {
   $('heroTitle').textContent = settings.head || 'A transparent record of every contribution';
 
   const list = sorted();
-  $('list').innerHTML = list.length ? `<table><thead><tr><th>Date</th><th>Contributor</th><th>Reason</th><th class="amt">Amount</th></tr></thead><tbody>${
-    list.map(r => `<tr><td class="when num">${esc(fmtWhen(r.at))}</td><td class="who">${esc(r.name)}</td><td class="why">${esc(r.reason)}</td><td class="amt num">${esc(money(r.amount))}</td></tr>`).join('')
+  $('list').innerHTML = list.length ? `<table><thead><tr><th>Date</th><th>Name</th><th>Reason</th><th class="amt">Amount</th></tr></thead><tbody>${
+    list.map(r => `<tr><td class="when num">${esc(fmtWhen(r.at))}</td><td class="who">${esc(r.name)}${isOut(r) ? '<span class="tag">Deduction</span>' : ''}</td><td class="why">${esc(r.reason)}</td><td class="amt num${isOut(r) ? ' out' : ''}">${isOut(r) ? '− ' : '+ '}${esc(money(Math.abs(r.amount)))}</td></tr>`).join('')
   }</tbody></table>` : `<div class="empty">${rows.length ? 'No records match your search.' : 'No contributions have been recorded yet.'}</div>`;
   $('countTxt').textContent = rows.length ? (list.length === rows.length ? `${rows.length} ${rows.length === 1 ? 'record' : 'records'}` : `Showing ${list.length} of ${rows.length} records`) : '';
 }
@@ -295,7 +316,7 @@ function renderAdmin() {
   const list = [...rows].sort((a, b) => b.at - a.at);
   $('adminList').innerHTML = list.length ? list.map(r => `
     <div class="mini" data-id="${esc(r.id)}">
-      <b>${esc(r.name)} <span class="num" style="font-weight:500;color:var(--soft)">· ${esc(money(r.amount))}</span></b>
+      <b>${esc(r.name)} <span class="num${isOut(r) ? ' out' : ''}" style="font-weight:500">· ${isOut(r) ? '−' : '+'}${esc(money(Math.abs(r.amount)))}</span></b>
       <div class="ab"><button class="sm" data-act="edit" type="button">Edit</button><button class="sm del" data-act="del" type="button">Delete</button></div>
       <div class="s">${esc(r.reason)} · ${esc(fmtWhen(r.at))}</div>
     </div>`).join('') : '<p class="empty" style="margin:8px 0 0">No records yet. Add the first one with the form.</p>';
@@ -320,8 +341,8 @@ addEventListener('hashchange', () => { route(); scrollTo(0, 0); });
 /* ---------- CSV export ---------- */
 $('csvBtn').addEventListener('click', () => {
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-  const lines = [['Date', 'Time', 'Contributor', 'Reason', 'Amount'].map(q).join(',')]
-    .concat(sorted().map(r => [fmtDate(r.at), fmtTime(r.at), r.name, r.reason, r.amount].map(q).join(',')));
+  const lines = [['Date', 'Time', 'Type', 'Name', 'Reason', 'Amount'].map(q).join(',')]
+    .concat(sorted().map(r => [fmtDate(r.at), fmtTime(r.at), isOut(r) ? 'Deduction' : 'Contribution', r.name, r.reason, signed(r)].map(q).join(',')));
   const blob = new Blob(['\ufeff' + lines.join('\r\n')], {type: 'text/csv;charset=utf-8'});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = (settings.name || 'fund-jar').replace(/[^\w-]+/g, '-') + '-records.csv';
@@ -336,6 +357,7 @@ function resetForm() {
   $('formTitle').textContent = 'Add a contribution';
   $('saveBtn').textContent = 'Add contribution';
   $('cancelBtn').classList.add('hide');
+  setKind('in');
 }
 $('fAt').value = toLocalInput(Date.now());
 $('cancelBtn').addEventListener('click', () => { resetForm(); setMsg($('msg'), ''); });
@@ -350,8 +372,8 @@ $('form').addEventListener('submit', async e => {
   const id = editing || ('f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
   $('saveBtn').disabled = true;
   try {
-    await db.doc('funds/' + id).set({name, amount, reason, at, updated: Date.now()});
-    setMsg($('msg'), editing ? 'Record updated.' : `Added ${money(amount)} from ${name}.`);
+    await db.doc('funds/' + id).set({name, amount, reason, at, type: kind, updated: Date.now()});
+    setMsg($('msg'), editing ? 'Record updated.' : kind === 'out' ? `Deducted ${money(amount)}: ${reason}.` : `Added ${money(amount)} from ${name}.`);
     resetForm();
   } catch (err) {
     setMsg($('msg'), 'Could not save: ' + (err?.message || 'unknown error'), true);
@@ -363,9 +385,9 @@ $('adminList').addEventListener('click', async e => {
   const box = b.closest('.mini'), id = box.dataset.id, r = rows.find(x => x.id === id);
   if (!r) return;
   if (b.dataset.act === 'edit') {
-    editing = id;
-    $('fName').value = r.name; $('fAmt').value = r.amount; $('fWhy').value = r.reason; $('fAt').value = toLocalInput(r.at);
-    $('formTitle').textContent = 'Edit contribution'; $('saveBtn').textContent = 'Save changes';
+    editing = id; setKind(isOut(r) ? 'out' : 'in');
+    $('fName').value = r.name; $('fAmt').value = Math.abs(r.amount); $('fWhy').value = r.reason; $('fAt').value = toLocalInput(r.at);
+    $('formTitle').textContent = isOut(r) ? 'Edit deduction' : 'Edit contribution'; $('saveBtn').textContent = 'Save changes';
     $('cancelBtn').classList.remove('hide'); setMsg($('msg'), '');
     $('form').scrollIntoView({behavior: 'smooth', block: 'start'}); $('fName').focus({preventScroll: true});
   } else if (b.dataset.act === 'del') {
@@ -426,7 +448,7 @@ if (!configured || !window.firebase) {
   db.collection('funds').onSnapshot(snap => {
     clearTimeout(timer);
     rows = snap.docs.map(s => ({id: s.id, ...s.data()})).filter(r => r.name && Number(r.amount) > 0 && r.at);
-    render(); loaded = true; lastTotal = rows.reduce((t, r) => t + (Number(r.amount) || 0), 0);
+    render(); loaded = true; lastTotal = rows.reduce((t, r) => t + signed(r), 0);
   }, () => { clearTimeout(timer); $('list').innerHTML = '<div class="empty">Could not load records. Check the Firestore rules.</div>'; });
   db.doc('settings/main').onSnapshot(snap => {
     settings = snap.exists ? {...snap.data()} : {};
